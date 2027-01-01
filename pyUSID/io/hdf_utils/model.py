@@ -1057,8 +1057,10 @@ def write_sidpy_dataset(si_dset, h5_parent_group, verbose=False,
                         'h5py.Group object')
 
     spatial_dims, spectral_dims,  spatial_size, spectral_size = [], [], 1, 1
-    for dim_ind, dime in si_dset._axes.items():
+    spatial_axes, spectral_axes = [], []
+    for dim_ind, dime in sorted(si_dset._axes.items()):
         if dime._dimension_type == sid.DimensionType.SPATIAL:
+            spatial_axes.append(dim_ind)
             spatial_dims.append(Dimension(dime._name,
                                           dime._units,
                                           dime.values,
@@ -1072,6 +1074,7 @@ def write_sidpy_dataset(si_dset, h5_parent_group, verbose=False,
                 warn('Will consider dimension: {} of type: {} as a '
                      'spectroscopic dimension'.format(dime._name,
                                                       dime._dimension_type))
+            spectral_axes.append(dim_ind)
             spectral_dims.append(Dimension(dime._name,
                                            dime._units,
                                            dime.values,
@@ -1080,7 +1083,10 @@ def write_sidpy_dataset(si_dset, h5_parent_group, verbose=False,
 
             spectral_size *= np.size(dime.values)
 
-    main_dataset = da.reshape(si_dset, [spatial_size, spectral_size])
+    # Group the position axes before the spectroscopic axes to match the
+    # row and column coordinates in the USID ancillary datasets.
+    main_dataset = da.reshape(da.transpose(si_dset, spatial_axes + spectral_axes),
+                              [spatial_size, spectral_size])
 
     # TODO : Consider writing this out as a separate group
     main_dset_attr = {}
